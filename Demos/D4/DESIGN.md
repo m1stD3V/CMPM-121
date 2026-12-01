@@ -5,8 +5,7 @@ to learn where your project is headed. Replace each _italic prompt_.
 
 ## Target
 
-_One or two sentences: what is this creature, what does it eat, where does it live,
-and what should playing feel like?_
+The player takes control of a dragon, looking to reclaim it's lost treasure by moving around the map and picking up various treasure items. Everytime the dragon collects and item, it grows in size, making it increasingly more difficult for the dragon not to run into any walls or itself.
 
 ## Menu choices
 
@@ -14,8 +13,8 @@ Two items from two different groups (see the D4 guide's "The menu" tab).
 
 | Item | Group | Done when (in your words) |
 | --- | --- | --- |
-| _item_ | _group_ | _what you will be able to show_ |
-| _item_ | _group_ | _what you will be able to show_ |
+| Powerups | System | 3 power ups are in the game and working and the code contains tests for all 3 powerups. Architecture for powerups is well designed and easily allows for a 4th powerup to be implemented with little code changes. |
+| Sound as Code | Content | Sound effects occurn when the dragon collects coins/jewels and grows in size, collects powerups, and runs into itself or game walls. These sounds effects are made in build_art.py and are triggered in the the main code. |
 
 ## Words we use
 
@@ -29,16 +28,15 @@ already here from the starter; keep them accurate as you change things.
 | tick | one step of the rules; the dragon moves one cell | `Session.tick()`, `Dragon.tick()` |
 | tile kind | what a cell is made of, such as `floor` or `wall` | `Board.TILES`, `TILES` in `tools/build_art.py` |
 | piece | one model in the kit: head, straight, turn, tail | `Kit.Piece`, `PIECES` in `tools/build_art.py` |
-| _word_ | _meaning_ | _where_ |
+| food | the items the dragon collects in order to grow | session.gd, main.gd |
 
 ## Where things live
 
-_Where do the rules live, where does drawing happen, and how does an event get from
-one to the other in your project?_
+Game rules live within the core folder, with Dragon.gd containing movement and Sessions.gd handling everything else such as food, score, and map mechanics. The drawing happens in main.gd located in the app folder. Main.gd within the app folder calls an update function called tick() every in game frame, and this update function calls functions within the core folder. 
 
 ## Adding a tile kind
 
-_The steps a teammate would follow, naming your actual files._
+Define the tile in board.gd located in the core folder, change it's appearing in build_art.py located in the tools file, add tile design to state.gd so the game knows which mesh to use when creating the tile, add any functionality for the tile in main.gd, nad lastly create tests for the tile in board_test.gd and/or session_test.gd depending on the functionality.  
 
 ## Patterns, and what they bought us
 
