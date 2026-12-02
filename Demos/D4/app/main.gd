@@ -2,6 +2,8 @@
 ## It never decides rules: those live in core/session.gd.
 extends Node3D
 
+enum ScreenState { TITLE, PLAYING, GAME_OVER }
+
 const GRID := Vector2i(48, 48)  # your call: bigger grids make the dragon feel finer
 const TICK_SECONDS := 0.1
 const CAMERA_OFFSET := Vector3(0, 11, 7.5)  # above and behind the head
@@ -12,48 +14,79 @@ const DIRECTIONS := {
 	"ui_right": Vector2i.RIGHT,
 }
 
-var session := Session.new(GRID)
+var session: Session
 var meshes := {}  # kit piece name -> Mesh, shared by everything that shows it (Flyweight)
 var segments: Array[MeshInstance3D] = []
 var camera := Camera3D.new()
 var food := MeshInstance3D.new()
+var screens := Screens.new()
+var _stage: Node3D
+var _state := ScreenState.TITLE
 var _clock := 0.0
 
 
 func _ready() -> void:
 	meshes = Stage.load_kit()
+	add_child(camera)
+	food.mesh = meshes["food"]
+	add_child(food)
+	add_child(screens)
+	_start_run()
+	_state = ScreenState.TITLE
+	screens.show_title()
+
+
+func _start_run() -> void:
+	if is_instance_valid(_stage):
+		_stage.queue_free()
+		_stage = null
+	for segment in segments:
+		if is_instance_valid(segment):
+			segment.queue_free()
+	segments.clear()
+
+	_clock = 0.0
+	session = Session.new(GRID)
 	_build_stage()
 	ready_food()
 	_draw_dragon()
 
 
 func ready_food() -> void:
-	add_child(food)
-	food.mesh = meshes["food"]
 	food.position = _center(session.food_location)
 
 
 ## Input arrives as events, so even a tap shorter than one frame is never missed.
 func _unhandled_input(event: InputEvent) -> void:
-	for action in DIRECTIONS:
-		if event.is_action_pressed(action):
-			session.dragon.turn(DIRECTIONS[action])
+	if _state == ScreenState.PLAYING:
+		for action in DIRECTIONS:
+			if event.is_action_pressed(action):
+				session.dragon.turn(DIRECTIONS[action])
+	elif event.is_action_pressed("ui_accept"):
+		_start_run()
+		_state = ScreenState.PLAYING
+		screens.hide_all()
 
 
 func _process(delta: float) -> void:
-	_clock += delta
-	while _clock >= TICK_SECONDS:
-		_clock -= TICK_SECONDS
-		session.tick()
-		food.position = _center(session.food_location)
-		_draw_dragon()
+	if _state == ScreenState.PLAYING:
+		_clock += delta
+		while _clock >= TICK_SECONDS:
+			_clock -= TICK_SECONDS
+			session.tick()
+			food.position = _center(session.food_location)
+			_draw_dragon()
+			if session.game_over:
+				_state = ScreenState.GAME_OVER
+				screens.show_game_over(session.score)
+				break
 	_follow(delta)
 
 
 ## Sky, light, and tiles live in app/stage.gd; the camera follows the head.
 func _build_stage() -> void:
-	add_child(Stage.new(session.board.tiles, meshes))
-	add_child(camera)
+	_stage = Stage.new(session.board.tiles, meshes)
+	add_child(_stage)
 	camera.position = _center(session.dragon.body[0]) + CAMERA_OFFSET
 
 
