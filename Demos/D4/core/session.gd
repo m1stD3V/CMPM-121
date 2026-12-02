@@ -7,6 +7,11 @@ extends RefCounted
 var board: Board
 var dragon: Dragon
 var food_location: Vector2i
+var powerup_location: Vector2i
+var active_powerup := {}
+var powerup_ticks_left := 0
+var speed_multiplier := 1.0
+var score_multiplier := 1
 var score := 0
 var game_over := false
 var _rng := RandomNumberGenerator.new()
@@ -18,6 +23,7 @@ func _init(grid_size: Vector2i) -> void:
 	_rng.seed = 1
 
 	place_food()
+	place_powerup()
 
 
 func place_food() -> void:
@@ -35,6 +41,17 @@ func place_food() -> void:
 	var index := _rng.randi_range(0, available_cells.size() - 1)
 	food_location = available_cells[index]
 
+func place_powerup() -> void:
+	var available_cells: Array[Vector2i] = []
+	for x in board.size.x:
+		for y in board.size.y:
+			var cell := Vector2i(x, y)
+			if not cell in dragon.body and not board.is_solid(cell) and cell != food_location:
+				available_cells.append(cell)
+	if available_cells.is_empty():
+		return
+	var index := _rng.randi_range(0, available_cells.size() -1)
+	powerup_location = available_cells[index]
 
 ## One step of the rules. TODO for D4: food, growth, and collisions with the dragon's
 ## own body and with solid tiles (board.is_solid). Each needs the dragon and something
@@ -51,5 +68,27 @@ func tick() -> void:
 		return
 	if head == food_location:
 		dragon.grow()
-		score += 1
+		score += 1 * score_multiplier
 		place_food()
+	if has_powerup and head == powerup_location:
+		var chosen: Dictionary = Powerups.POWERUPS[_rng.randi_range(0, Powerups.POWERUPS.size() -1)]
+		active_powerup = chosen
+		powerup_ticks_left = 50
+		has_powerup = false
+		powerup_location = Vector2i(-1, -1)
+
+		speed_multiplier = 1.0
+		score_multiplier = 1
+
+		match chosen.get ("name", ""):
+			"speed":
+				speed_multiplier = float(chosen.get("factor", 2.0))
+			"twoTimes":
+				score_multiplier = int(chosen.get("factor", 2.0))
+
+	if powerup_ticks_left > 0:
+		powerup_ticks_left -= 1
+		if powerup_ticks_left == 0:
+			active_powerup = {}
+			speed_multiplier = 1.0
+			score_multiplier = 1
