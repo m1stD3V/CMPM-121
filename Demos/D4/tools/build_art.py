@@ -47,7 +47,9 @@ BLEND = ART / "dragon_kit.blend"
 
 VOXELS = 4  # voxels per cell edge
 
-MATERIALS = []  # every material, in order; a face's material_index points into this list
+MATERIALS = (
+    []
+)  # every material, in order; a face's material_index points into this list
 PALETTE = {}  # voxel character -> index in MATERIALS; filled in by make_materials()
 
 
@@ -62,17 +64,25 @@ def reset_scene():
 
 def pbr_material(name, color, metallic=0.0, roughness=0.5, emission=None, strength=1.0):
     """A Principled BSDF using only inputs glTF keeps. Returns its index in MATERIALS.
-    Emission above about 1 blooms in the game, because the stage has glow switched on."""
+    Emission above about 1 blooms in the game, because the stage has glow switched on.
+    """
     material = bpy.data.materials.new(name)
-    if bpy.app.version < (5, 0):  # 4.x starts without nodes; 5.x always has them and deprecates use_nodes
+    if bpy.app.version < (
+        5,
+        0,
+    ):  # 4.x starts without nodes; 5.x always has them and deprecates use_nodes
         material.use_nodes = True
     # Find the node by type, not by its name, which a non-English Blender may translate:
     # https://terminalskills.io/skills/blender-scripting (section 9, Assign materials)
-    bsdf = next(node for node in material.node_tree.nodes if node.type == 'BSDF_PRINCIPLED')
+    bsdf = next(
+        node for node in material.node_tree.nodes if node.type == "BSDF_PRINCIPLED"
+    )
     bsdf.inputs["Base Color"].default_value = srgb(color)
     bsdf.inputs["Metallic"].default_value = metallic
     bsdf.inputs["Roughness"].default_value = roughness
-    if emission:  # glTF keeps a color up to 1 plus a strength (KHR_materials_emissive_strength)
+    if (
+        emission
+    ):  # glTF keeps a color up to 1 plus a strength (KHR_materials_emissive_strength)
         bsdf.inputs["Emission Color"].default_value = srgb(emission)
         bsdf.inputs["Emission Strength"].default_value = strength
     material.diffuse_color = srgb(color)  # the viewport's solid color, for the GUI
@@ -83,21 +93,28 @@ def pbr_material(name, color, metallic=0.0, roughness=0.5, emission=None, streng
 def srgb(hex_code):
     """A hex color as Blender wants it: linear RGBA."""
     channels = [int(hex_code.lstrip("#")[i : i + 2], 16) / 255 for i in (0, 2, 4)]
-    return tuple(c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels) + (1.0,)
+    return tuple(
+        c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels
+    ) + (1.0,)
 
 
 def make_materials():
     """One material per voxel character. Runs after reset_scene(), which would erase them."""
-    PALETTE.update({
-        "#": pbr_material("Scales", "#FFFFFF", metallic=0.2, roughness=0.45),
-        "*": pbr_material("Gold", "#f2bf3a", metallic=1.0, roughness=0.3),
-        "e": pbr_material("Eye", "#ffb22e", emission="#ffa21a", strength=4.0),
-        "o": pbr_material("Ember", "#AEB6F5", emission="#ff4a08", strength=3.0),
-        "s": pbr_material("Stone", "#9e9883", roughness=0.85),
-        "t": pbr_material("Moss", "#6f8558", roughness=0.9),
-        "w": pbr_material("Brick", "#6b4d3d", roughness=0.9),
-        "g": pbr_material("GemStone", "##E0115F", metallic=0.5, roughness=0.2),
-    })
+    PALETTE.clear()
+    MATERIALS.clear()
+    PALETTE.update(
+        {
+            "#": pbr_material("DragonScales", "#2b3a4a", metallic=0.25, roughness=0.45),
+            "f": pbr_material("GryffinPlumes", "#d9c7a3", metallic=0.05, roughness=0.7),
+            "*": pbr_material("DragonGold", "#f2bf3a", metallic=1.0, roughness=0.28),
+            "e": pbr_material("Eye", "#ffb22e", emission="#ffa21a", strength=4.0),
+            "o": pbr_material("Ember", "#ff6a1a", emission="#ff4a08", strength=3.0),
+            "s": pbr_material("Stone", "#9e9883", roughness=0.85),
+            "t": pbr_material("Moss", "#6f8558", roughness=0.9),
+            "w": pbr_material("Brick", "#6b4d3d", roughness=0.9),
+            "g": pbr_material("GemStone", "#E0115F", metallic=0.5, roughness=0.2),
+        }
+    )
 
 
 # --- Builders: each adds one piece's geometry to a bmesh ------------------------------
@@ -119,87 +136,146 @@ def voxels(bm, layers, below_ground=0):
                     0.5 - (row + 0.5) / VOXELS,
                     (z - below_ground + 0.5) / VOXELS,
                 )
-                cube = bmesh.ops.create_cube(bm, size=1 / VOXELS, matrix=Matrix.Translation(center))
+                cube = bmesh.ops.create_cube(
+                    bm, size=1 / VOXELS, matrix=Matrix.Translation(center)
+                )
                 for face in {f for v in cube["verts"] for f in v.link_faces}:
                     face.material_index = PALETTE[char]
 
 
 def build_head(bm):
-    voxels(bm, ["""
+    voxels(
+        bm,
+        [
+            """
         .##.
         ####
         ####
         .##.
-        """, """
-        ....
+        """,
+            """
+        .##.
         e##e
+        ####
         .##.
-        .##.
-        """, """
-        ....
+        """,
+            """
         ....
         *..*
-        ....
-        """])
+        .ff.
+        *..*
+        """,
+        ],
+    )
 
 
 def build_straight(bm):
-    voxels(bm, ["""
+    voxels(
+        bm,
+        [
+            """
         .##.
         .##.
         .##.
         .##.
-        """, """
+        """,
+            """
+        ....
+        ..f.
+        .##.
+        ..f.
+        """,
+            """
         ....
         .*..
         ....
         .*..
-        """])
+        """,
+        ],
+    )
 
 
 def build_turn(bm):
-    voxels(bm, ["""
+    voxels(
+        bm,
+        [
+            """
         ....
         .###
         .###
         .##.
-        """])
+        """,
+            """
+        ....
+        ..##
+        .f##
+        .##.
+        """,
+            """
+        ....
+        ...*
+        ..*.
+        ....
+        """,
+        ],
+    )
 
 
 def build_tail(bm):
-    voxels(bm, ["""
+    voxels(
+        bm,
+        [
+            """
         .##.
         .##.
-        ..#.
-        ..o.
-        """])
+        .###
+        ...o
+        """,
+            """
+        ....
+        .##.
+        ..f.
+        ....
+        """,
+        ],
+    )
 
 
 def build_floor(bm):
-    voxels(bm, ["""
+    voxels(
+        bm,
+        ["""
         ssst
         stss
         ssss
         tsss
-        """], below_ground=1)
+        """],
+        below_ground=1,
+    )
 
 
 def build_wall(bm):
-    voxels(bm, ["""
+    voxels(
+        bm,
+        ["""
         wwww
         wwww
         wwww
         wwww
-        """] * 3)
+        """] * 3,
+    )
+
 
 def build_food(bm):
-    voxels(bm, ["""
+    voxels(
+        bm,
+        ["""
         .g..
         ggg.
         ggg.
         .g..
-        """])
-
+        """],
+    )
 
 
 PIECES = {  # the dragon kit; the game finds each mesh by these names
@@ -228,7 +304,9 @@ def make_object(scene, name, build, location=(0, 0, 0)):
     bm.free()
     # Keep only the materials this object uses, renumbering faces to match.
     used = sorted({p.material_index for p in mesh.polygons})
-    mesh.polygons.foreach_set("material_index", [used.index(p.material_index) for p in mesh.polygons])
+    mesh.polygons.foreach_set(
+        "material_index", [used.index(p.material_index) for p in mesh.polygons]
+    )
     for index in used:
         mesh.materials.append(MATERIALS[index])
     # bpy.data creates the object directly; bpy.ops.mesh.primitive_*_add would depend on
@@ -239,7 +317,9 @@ def make_object(scene, name, build, location=(0, 0, 0)):
     # finds pieces by name, so fail loudly instead:
     # https://docs.blender.org/api/current/info_gotchas_internal_data_and_python_objects.html
     if obj.name != name:
-        raise ValueError(f"Blender renamed {name!r} to {obj.name!r}; pick a shorter, unique name")
+        raise ValueError(
+            f"Blender renamed {name!r} to {obj.name!r}; pick a shorter, unique name"
+        )
     obj.location = location
     scene.collection.objects.link(obj)
 
@@ -250,7 +330,9 @@ def lay_out_kit(scene):
     spacing = 1.5
     for row, registry in enumerate([PIECES, TILES]):
         for column, (name, build) in enumerate(registry.items()):
-            make_object(scene, name, build, location=(column * spacing, -row * spacing, 0))
+            make_object(
+                scene, name, build, location=(column * spacing, -row * spacing, 0)
+            )
 
 
 # --- Export ---------------------------------------------------------------------
@@ -264,7 +346,7 @@ def export():
     https://docs.blender.org/api/current/info_best_practice.html"""
     bpy.ops.export_scene.gltf(
         filepath=str(GLB),
-        export_format='GLB',
+        export_format="GLB",
         use_selection=False,
         export_apply=True,
         export_cameras=False,
