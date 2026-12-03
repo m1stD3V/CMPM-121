@@ -4,6 +4,9 @@
 class_name Session
 extends RefCounted
 
+signal ate(cell: Vector2i)
+signal died(reason: String)
+
 var board: Board
 var dragon: Dragon
 var food_location: Vector2i
@@ -93,10 +96,12 @@ func tick() -> void:
 	var head: Vector2i = dragon.body[0]
 	if board.is_solid(head) or dragon.body.slice(1).has(head):
 		game_over = true
+		died.emit("Collision")
 		return
 	if head == food_location:
 		dragon.grow()
-		score += score_multiplier
+    score += score_multiplier
+		ate.emit(food_location)
 		place_food()
 	if has_powerup() and head == powerup_location:
 		activate_powerup(powerup_kind)
