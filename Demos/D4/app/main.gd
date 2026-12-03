@@ -4,7 +4,7 @@ extends Node3D
 
 enum ScreenState { TITLE, PLAYING, GAME_OVER }
 
-const GRID := Vector2i(48, 48)  # your call: bigger grids make the dragon feel finer
+const GRID := Vector2i(30, 30)  # your call: bigger grids make the dragon feel finer
 const TICK_SECONDS := 0.1
 const CAMERA_OFFSET := Vector3(0, 11, 7.5)  # above and behind the head
 const DIRECTIONS := {
@@ -21,6 +21,8 @@ var segments: Array[MeshInstance3D] = []
 var camera := Camera3D.new()
 var food := MeshInstance3D.new()
 var screens := Screens.new()
+var powerup := MeshInstance3D.new()
+var _shown_powerup_kind: String = Powerups.NONE
 var _stage: Node3D
 var _state := ScreenState.TITLE
 var _clock := 0.0
@@ -33,6 +35,9 @@ func _ready() -> void:
 	food.mesh = meshes["food"]
 	add_child(food)
 	add_child(screens)
+	powerup.mesh = meshes["food"]
+	powerup.scale = Vector3.ONE * 1.25
+	add_child(powerup)
 	_start_run()
 	_state = ScreenState.TITLE
 	screens.show_title()
@@ -53,11 +58,30 @@ func _start_run() -> void:
 	session.died.connect(func(_reason): sounds["crash"].play())
 	_build_stage()
 	ready_food()
+	ready_powerup()
 	_draw_dragon()
 
 
 func ready_food() -> void:
 	food.position = _center(session.food_location)
+
+
+func ready_powerup() -> void:
+	powerup.visible = session.has_powerup()
+
+	if not powerup.visible:
+		return
+
+	powerup.position = _center(session.powerup_location)
+	if session.powerup_kind != _shown_powerup_kind:
+		var color := Color.html(str(Powerups.effect(session.powerup_kind, "color")))
+		var material := StandardMaterial3D.new()
+		material.albedo_color = color
+		material.emission_enabled = true
+		material.emission = color
+		material.emission_energy_multiplier = 0.7
+		powerup.material_override = material
+		_shown_powerup_kind = session.powerup_kind
 
 
 ## Input arrives as events, so even a tap shorter than one frame is never missed.
@@ -75,10 +99,11 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	if _state == ScreenState.PLAYING:
 		_clock += delta
-		while _clock >= TICK_SECONDS:
-			_clock -= TICK_SECONDS
+		while _clock >= TICK_SECONDS / session.speed_multiplier:
+			_clock -= TICK_SECONDS / session.speed_multiplier
 			session.tick()
 			food.position = _center(session.food_location)
+			ready_powerup()
 			_draw_dragon()
 			if session.game_over:
 				_state = ScreenState.GAME_OVER
