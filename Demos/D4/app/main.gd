@@ -55,6 +55,7 @@ func _start_run() -> void:
 	_clock = 0.0
 	session = Session.new(GRID)
 	session.ate.connect(func(_cell): sounds["eat"].play())
+	session.powered.connect(func(_powerup): sounds["power"].play())
 	session.died.connect(func(_reason): sounds["crash"].play())
 	_build_stage()
 	ready_food()
