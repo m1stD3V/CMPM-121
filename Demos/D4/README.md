@@ -1,14 +1,17 @@
-# D4 dev starter (proof of concept)
+# D4 Snake Dragon (proof of concept)
 
 A voxel dragon on a grid, snake rules: Godot and Blender, driven from text, with the same task
 habits as D3. The dragon moves and turns; food, growth, and collisions are yours to add,
 in `core/session.gd`.
+
+https://m1std3v.github.io/D4/
 
 | You want to | Run | What happens |
 | --- | --- | --- |
 | Get the tools | `deno task setup` | Downloads pinned Godot 4.7.2 and only its web export template into `.tools/` |
 | Make the art | `deno task art` | Runs `tools/build_art.py` with Blender as a Python library (`bpy`), writes `art/dragon_kit.glb` and `art/dragon_kit.blend` |
 | Make the art on an Intel Mac | `deno task art:lts` | Same script, Blender 4.5 LTS |
+|Generate sound effects|.  uv run --script tools/build_sfx.py| Generate 3 WAV files in sfx
 | Check this computer | `deno task doctor` | Tries every step and prints a report to paste into Canvas |
 | See the kit in the game's lighting | `deno task kit` | Every piece in a row, plus a sample dragon bending through turns |
 | Play it | `deno task dev` | Runs the game in a native window |
