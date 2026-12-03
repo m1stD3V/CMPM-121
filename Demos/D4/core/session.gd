@@ -5,6 +5,7 @@ class_name Session
 extends RefCounted
 
 signal ate(cell: Vector2i)
+signal powered(powerup: String)
 signal died(reason: String)
 
 var board: Board
@@ -78,6 +79,7 @@ func activate_powerup(kind: String) -> void:
 		return
 	active_powerup = kind
 	powerup_ticks_left = Powerups.duration(kind)
+	powered.emit(kind)
 
 
 func _count_down_powerup() -> void:
@@ -100,7 +102,7 @@ func tick() -> void:
 		return
 	if head == food_location:
 		dragon.grow()
-    score += score_multiplier
+		score += score_multiplier
 		ate.emit(food_location)
 		place_food()
 	if has_powerup() and head == powerup_location:
