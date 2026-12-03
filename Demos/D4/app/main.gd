@@ -16,6 +16,7 @@ const DIRECTIONS := {
 
 var session: Session
 var meshes := {}  # kit piece name -> Mesh, shared by everything that shows it (Flyweight)
+var sounds := {}  # sound name -> AudioStreamPlayer
 var segments: Array[MeshInstance3D] = []
 var camera := Camera3D.new()
 var food := MeshInstance3D.new()
@@ -27,6 +28,7 @@ var _clock := 0.0
 
 func _ready() -> void:
 	meshes = Stage.load_kit()
+	_load_sounds()
 	add_child(camera)
 	food.mesh = meshes["food"]
 	add_child(food)
@@ -47,6 +49,8 @@ func _start_run() -> void:
 
 	_clock = 0.0
 	session = Session.new(GRID)
+	session.ate.connect(func(_cell): sounds["eat"].play())
+	session.died.connect(func(_reason): sounds["crash"].play())
 	_build_stage()
 	ready_food()
 	_draw_dragon()
@@ -117,3 +121,12 @@ func _draw_dragon() -> void:
 
 func _center(cell: Vector2i) -> Vector3:
 	return Vector3(cell.x + 0.5, 0, cell.y + 0.5)
+
+
+## sfx/*. wav come from tools/build_sfx.py
+func _load_sounds() -> void:
+	for sound_name in ["eat", "power", "crash"]:
+		var player := AudioStreamPlayer.new()
+		player.stream = load("res://sfx/%s.wav" % sound_name)
+		add_child(player)
+		sounds[sound_name] = player
