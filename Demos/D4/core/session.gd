@@ -10,7 +10,7 @@ signal died(reason: String)
 
 var board: Board
 var dragon: Dragon
-var food_location: Vector2i
+var foods: Array[Vector2i] = []
 var powerup_location := Vector2i(-1, -1)
 var powerup_kind := Powerups.NONE
 var active_powerup := Powerups.NONE
@@ -25,6 +25,10 @@ var speed_multiplier: float:
 var score_multiplier: int:
 	get:
 		return int(Powerups.effect(active_powerup, "score_multiplier"))
+
+var self_collision: bool:
+	get:
+		return bool(Powerups.effect(active_powerup, "self_collision"))
 
 var _rng := RandomNumberGenerator.new()
 
@@ -44,14 +48,19 @@ func place_food() -> void:
 	for x in board.size.x:
 		for y in board.size.y:
 			var cell := Vector2i(x, y)
-			if !(cell in dragon.body) and !(board.is_solid(cell)):
+			if (
+				!(cell in dragon.body)
+				and !(board.is_solid(cell))
+				and (not cell in foods)
+				and (cell != powerup_location)
+			):
 				available_cells.append(cell)
 
 	if available_cells.is_empty():
 		return
 
 	var index := _rng.randi_range(0, available_cells.size() - 1)
-	food_location = available_cells[index]
+	foods.append(available_cells[index])
 
 
 func has_powerup() -> bool:
@@ -63,7 +72,7 @@ func place_powerup() -> void:
 	for x in board.size.x:
 		for y in board.size.y:
 			var cell := Vector2i(x, y)
-			if not cell in dragon.body and not board.is_solid(cell) and cell != food_location:
+			if not cell in dragon.body and not board.is_solid(cell) and not cell in foods:
 				available_cells.append(cell)
 	if available_cells.is_empty():
 		powerup_location = Vector2i(-1, -1)
@@ -77,8 +86,12 @@ func place_powerup() -> void:
 func activate_powerup(kind: String) -> void:
 	if not Powerups.POWERUPS.has(kind):
 		return
-	active_powerup = kind
-	powerup_ticks_left = Powerups.duration(kind)
+	var food_amount := int(Powerups.effect(kind, "food_spawn"))
+	for i in range(food_amount):
+		place_food()
+	if Powerups.duration(kind) > 0:
+		active_powerup = kind
+		powerup_ticks_left = Powerups.duration(kind)
 	powered.emit(kind)
 
 
@@ -96,15 +109,17 @@ func tick() -> void:
 	var powerup_was_active := powerup_ticks_left > 0
 	dragon.tick()
 	var head: Vector2i = dragon.body[0]
-	if board.is_solid(head) or dragon.body.slice(1).has(head):
+	if board.is_solid(head) or (dragon.body.slice(1).has(head) and self_collision):
 		game_over = true
 		died.emit("Collision")
 		return
-	if head == food_location:
+	if head in foods:
+		foods.erase(head)
 		dragon.grow()
 		score += score_multiplier
-		ate.emit(food_location)
-		place_food()
+		ate.emit(head)
+		if foods.is_empty():
+			place_food()
 	if has_powerup() and head == powerup_location:
 		activate_powerup(powerup_kind)
 		powerup_location = Vector2i(-1, -1)

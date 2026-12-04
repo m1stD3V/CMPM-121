@@ -19,9 +19,10 @@ var meshes := {}  # kit piece name -> Mesh, shared by everything that shows it (
 var sounds := {}  # sound name -> AudioStreamPlayer
 var segments: Array[MeshInstance3D] = []
 var camera := Camera3D.new()
-var food := MeshInstance3D.new()
+var food_nodes: Array[MeshInstance3D] = []
 var screens := Screens.new()
 var powerup := MeshInstance3D.new()
+var invincible: StandardMaterial3D
 var _shown_powerup_kind: String = Powerups.NONE
 var _stage: Node3D
 var _state := ScreenState.TITLE
@@ -32,12 +33,11 @@ func _ready() -> void:
 	meshes = Stage.load_kit()
 	_load_sounds()
 	add_child(camera)
-	food.mesh = meshes["food"]
-	add_child(food)
 	add_child(screens)
 	powerup.mesh = meshes["food"]
 	powerup.scale = Vector3.ONE * 1.25
 	add_child(powerup)
+	invincible = _make_invincible_overlay()
 	_start_run()
 	_state = ScreenState.TITLE
 	screens.show_title()
@@ -58,13 +58,22 @@ func _start_run() -> void:
 	session.powered.connect(func(_powerup): sounds["power"].play())
 	session.died.connect(func(_reason): sounds["crash"].play())
 	_build_stage()
-	ready_food()
+	_draw_food()
 	ready_powerup()
 	_draw_dragon()
 
 
-func ready_food() -> void:
-	food.position = _center(session.food_location)
+func _draw_food() -> void:
+	while food_nodes.size() < session.foods.size():
+		var node := MeshInstance3D.new()
+		node.mesh = meshes["food"]
+		add_child(node)
+		food_nodes.append(node)
+	for i in food_nodes.size():
+		var node := food_nodes[i]
+		node.visible = i < session.foods.size()
+		if node.visible:
+			node.position = _center(session.foods[i])
 
 
 func ready_powerup() -> void:
@@ -103,7 +112,7 @@ func _process(delta: float) -> void:
 		while _clock >= TICK_SECONDS / session.speed_multiplier:
 			_clock -= TICK_SECONDS / session.speed_multiplier
 			session.tick()
-			food.position = _center(session.food_location)
+			_draw_food()
 			ready_powerup()
 			_draw_dragon()
 			if session.game_over:
@@ -111,6 +120,16 @@ func _process(delta: float) -> void:
 				screens.show_game_over(session.score)
 				break
 	_follow(delta)
+
+
+func _make_invincible_overlay() -> StandardMaterial3D:
+	var color := Color.html(str(Powerups.effect("invincible", "color")))
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(color, 0.5)
+	material.transperacy = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.emission_enabled = true
+	material.emission = color
+	return material
 
 
 ## Sky, light, and tiles live in app/stage.gd; the camera follows the head.
@@ -139,6 +158,10 @@ func _draw_dragon() -> void:
 		segment.visible = i < body.size()
 		if not segment.visible:
 			continue
+		if not session.self_collision:
+			segment.material_overlay = invincible
+		else:
+			segment.material_overlay = null
 		var cell := body[i]
 		segment.mesh = meshes[Kit.Piece.keys()[placed[i][0]].to_lower()]
 		segment.position = _center(cell)
