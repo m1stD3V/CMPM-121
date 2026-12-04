@@ -126,7 +126,7 @@ func _make_invincible_overlay() -> StandardMaterial3D:
 	var color := Color.html(str(Powerups.effect("invincible", "color")))
 	var material := StandardMaterial3D.new()
 	material.albedo_color = Color(color, 0.5)
-	material.transperacy = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	material.emission_enabled = true
 	material.emission = color
 	return material
