@@ -29,9 +29,9 @@ git bundle with the original hashes.
 `E3` is archived from its `C` branch, which was one commit ahead of `main` in
 the working copy; the other branches (`A`, `B`, `main`) are kept as well.
 
-`E4` was committed in a state that `deno fmt --check` rejects (tabs and missing
-semicolons in `src/prefab.ts`). The source is archived exactly as it was; its
-build skips the style check so the published demo still reflects that commit.
+`E4` was first archived from a commit that `deno fmt --check` rejected (tabs and
+missing semicolons in `src/prefab.ts`). The current snapshot includes the
+formatting pass and passes the project's full `deno task ci` check.
 
 ## Two copies of the history
 
