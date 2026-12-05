@@ -3,6 +3,7 @@ import { isSolved, LEVELS, type Session } from "../core/mod.ts";
 import { Board } from "./Board.tsx";
 import { CONTROLLERS, initialController } from "./controllers.ts";
 import { ControlsPicker } from "./ControlsPicker.tsx";
+import { GoalTracker } from "./GoalTracker.tsx";
 import { LevelPicker } from "./LevelPicker.tsx";
 import { StatusBar } from "./StatusBar.tsx";
 import { TileClicks } from "./tileClicks.ts";
@@ -41,6 +42,7 @@ export function App({ session }: { session: Session }) {
           puzzle={state.puzzle}
           par={LEVELS[state.level].par.length}
         />
+        <GoalTracker puzzle={state.puzzle} />
         {solved && (
           <p className="banner" role="status">
             Solved in {state.puzzle.moves} moves. {!last && (
@@ -62,6 +64,13 @@ export function App({ session }: { session: Session }) {
           onClick={() => session.dispatch({ kind: "restart" })}
         >
           Restart
+        </button>
+        <button
+          type="button"
+          disabled={state.past.length === 0}
+          onClick={() => session.dispatch({ kind: "undo" })}
+        >
+          Undo
         </button>
         <ControlsPicker current={controller} onChoose={setController} />
       </aside>

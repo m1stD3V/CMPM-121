@@ -1,5 +1,6 @@
 import type { Command, Session } from "../core/mod.ts";
 import type { BoardInput } from "./tileClicks.ts";
+import { clickToMove } from "./clickToMove.ts";
 import { replay } from "./replay.ts";
 
 // Strategy: each controller is one interchangeable way of turning input into
@@ -21,6 +22,7 @@ const KEYS: Record<string, Command> = {
   a: { kind: "move", direction: "left" },
   d: { kind: "move", direction: "right" },
   r: { kind: "restart" },
+  z: { kind: "undo" },
 };
 
 const keyboard: Controller = {
@@ -39,7 +41,7 @@ const keyboard: Controller = {
   },
 };
 
-export const CONTROLLERS = { keyboard, replay };
+export const CONTROLLERS = { keyboard, clickToMove, replay };
 
 export type ControllerName = keyof typeof CONTROLLERS;
 
