@@ -1,4 +1,4 @@
-import type { GameScene } from "./game.ts";
+import type { PlayScene } from "./scenes/play.ts";
 import { Enemy } from "./actors.ts";
 
 export type EnemyKind = "drone" | "dart" | "turret" | "lancer";
@@ -353,7 +353,7 @@ export function routeNames(): string[] {
 }
 
 export function spawnWaveEnemies(
-  scene: GameScene,
+  scene: PlayScene,
   sectorIndex: number,
   t: number,
 ): Enemy[] {
