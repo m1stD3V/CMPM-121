@@ -1,4 +1,4 @@
-import type { PlayScene } from "./scenes/play.ts";
+import type Phaser from "phaser";
 import { Enemy } from "./actors.ts";
 
 export type EnemyKind = "drone" | "dart" | "turret" | "lancer";
@@ -353,7 +353,7 @@ export function routeNames(): string[] {
 }
 
 export function spawnWaveEnemies(
-  scene: PlayScene,
+  scene: Phaser.Scene,
   sectorIndex: number,
   t: number,
 ): Enemy[] {

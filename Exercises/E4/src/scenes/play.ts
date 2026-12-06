@@ -31,7 +31,6 @@ export interface RunStats {
   hits: number;
   continues: number;
   bossDefeated?: boolean;
-  bossDefeted?: boolean;
 }
 
 export class PlayScene extends Phaser.Scene implements Arena {
@@ -302,7 +301,7 @@ export class PlayScene extends Phaser.Scene implements Arena {
 
   private hurtPlayer(): void {
     // After the Warden falls, nothing can hurt the ship during the victory lap.
-    if (this.run.bossDefeted || this.gameOver || !this.player.vulnerable) {
+    if (this.run.bossDefeated || this.gameOver || !this.player.vulnerable) {
       return;
     }
     this.run.hits++;

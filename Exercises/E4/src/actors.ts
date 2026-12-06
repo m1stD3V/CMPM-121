@@ -17,7 +17,7 @@ export interface Arena {
     speed: number,
     heavy?: boolean,
   ): void;
-  summon(kind: string, x: number, y: number): void;
+  summon(kind: EnemyKind, x: number, y: number): void;
 }
 
 /** A circle-collided image advanced once per fixed tick by its scene. */
@@ -246,6 +246,15 @@ export const ENEMY_SPECS: Record<EnemyKind, EnemySpec> = {
   },
 };
 
+export interface EnemyCustomStats {
+  texture: string;
+  hp: number;
+  score: number;
+  radius: number;
+  dropChance: number;
+  canShoot: boolean;
+}
+
 export class Enemy extends Actor {
   hp: number;
   maxHp: number;
@@ -264,21 +273,14 @@ export class Enemy extends Actor {
     scene: Phaser.Scene,
     x: number,
     y: number,
-    public kind: string,
+    public kind: EnemyKind,
     spawn: EnemySpawn = {},
-    custom?: {
-      texture: string;
-      hp: number;
-      score: number;
-      radius: number;
-      dropChance: number;
-      canShoot: boolean;
-    },
+    custom?: EnemyCustomStats,
   ) {
-    const spec = ENEMY_SPECS[kind as EnemyKind];
-    const stats = custom ?? spec;
+    const baseSpec = ENEMY_SPECS[kind];
+    const stats = custom ?? baseSpec;
     super(scene, x, y, stats.texture, stats.radius);
-    this.spec = spec;
+    this.spec = custom ? undefined : baseSpec;
     this.hp = stats.hp;
     this.maxHp = stats.hp;
     this.score = stats.score;
@@ -318,7 +320,7 @@ export class Boss extends Enemy {
       scene,
       WIDTH / 2,
       -90,
-      "boss",
+      "drone",
       { homeX: WIDTH / 2, side: 1 },
       {
         texture: "boss",
