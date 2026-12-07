@@ -143,14 +143,34 @@ h1 {
 }
 
 .hero-meta {
-  margin-top: 20px;
+  margin-top: 22px;
+  display: grid;
+  gap: 6px;
+}
+
+.stats {
+  margin: 0;
   font-size: 0.92rem;
   color: var(--muted);
 }
 
-.hero-meta b {
+.stats b {
   color: var(--ink);
   font-weight: 650;
+}
+
+.skills {
+  margin: 0;
+  font-size: 0.92rem;
+}
+
+.skills span {
+  margin-right: 10px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
 }
 
 .hero-actions {
@@ -280,17 +300,20 @@ h1 {
   font-size: 0.78rem;
 }
 
-.grid {
+/* Selected work: the featured projects a visitor should parse first. */
+
+.features {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
-  gap: 10px 32px;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 26px 48px;
 }
 
-.card {
+.feature {
   display: flex;
   flex-direction: column;
-  gap: 7px;
-  padding: 4px 0 6px;
+  gap: 8px;
+  padding-top: 14px;
+  border-top: 2px solid var(--ink);
 }
 
 .label {
@@ -300,27 +323,28 @@ h1 {
   color: var(--muted);
 }
 
-.card h3 {
+.feature h3 {
   margin: 0;
-  font-size: 1.24rem;
-  line-height: 1.2;
-  letter-spacing: -0.015em;
+  font-size: 1.5rem;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
 }
 
-.card h3 a {
+.feature h3 a {
   color: inherit;
   text-decoration: none;
 }
 
-.card h3 a:hover {
+.feature h3 a:hover {
   text-decoration: underline;
   text-decoration-thickness: 2px;
 }
 
-.card p {
+.feature p {
   margin: 0;
+  max-width: 46ch;
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: 0.95rem;
 }
 
 .card-foot {
@@ -347,6 +371,67 @@ h1 {
 
 .links a:hover {
   text-decoration: underline;
+}
+
+/* All projects: one compact row each, still grouped by course milestone. */
+
+.subgroup + .subgroup {
+  margin-top: 28px;
+}
+
+.subhead {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 3.5rem minmax(0, 1fr) auto auto;
+  gap: 2px 24px;
+  align-items: baseline;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+
+.row h3 {
+  margin: 0;
+  font-size: 0.98rem;
+  line-height: 1.3;
+}
+
+.row h3 a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.row h3 a:hover {
+  text-decoration: underline;
+}
+
+.row .what {
+  min-width: 0;
+}
+
+.row .what p {
+  margin: 1px 0 0;
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.row .meta {
+  max-width: 13rem;
+  text-align: right;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.row .links {
+  white-space: nowrap;
 }
 
 .badge {
@@ -385,12 +470,33 @@ h1 {
   .hero {
     padding-top: 48px;
   }
-  .grid {
-    grid-template-columns: 1fr;
-  }
   .card-foot {
     flex-direction: column;
     align-items: flex-start;
+  }
+}
+
+@media (max-width: 700px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "label links"
+      "what what"
+      "meta meta";
+  }
+  .row > .label {
+    grid-area: label;
+  }
+  .row .what {
+    grid-area: what;
+  }
+  .row .meta {
+    grid-area: meta;
+    max-width: none;
+    text-align: left;
+  }
+  .row .links {
+    grid-area: links;
   }
 }
 

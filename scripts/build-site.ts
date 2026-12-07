@@ -15,6 +15,8 @@ type Project = {
   path: string;
   label: string;
   group: string;
+  /** Featured projects render as large cards above the compact archive list. */
+  featured?: boolean;
   title: string;
   description: string;
   /** Publish-safe paraphrase of what the assignment asked for; shown on the about page. */
@@ -247,34 +249,115 @@ async function writeStaticIndex(
 
 // --- hub fragments -----------------------------------------------------------
 
-function card(project: Project, built: boolean, f: Facts | null): string {
-  const meta: string[] = [];
-  if (!built) meta.push(`<span class="badge">Build unavailable</span>`);
-  else if (f) {
-    meta.push(`${f.count} commit${f.count === "1" ? "" : "s"}`);
-    meta.push(
-      f.first === f.last
-        ? day(Date.parse(f.first))
-        : `${day(Date.parse(f.first))} → ${day(Date.parse(f.last))}`,
-    );
-  }
-  meta.push(escapeHtml(project.stack.join(" · ")));
+/** One entry in the render pipeline: a project plus its build and history. */
+type Entry = { project: Project; built: boolean; f: Facts | null };
+
+/** Dates as "Oct 9" or "Oct 9 → Nov 2". */
+function span(f: Facts | null): string {
+  if (!f) return "";
+  return f.first === f.last
+    ? day(Date.parse(f.first))
+    : `${day(Date.parse(f.first))} → ${day(Date.parse(f.last))}`;
+}
+
+/** Big card for the selected-work section: the projects a visitor should see. */
+function featureCard({ project, built, f }: Entry): string {
   const href = `${project.path}/`;
   const title = built
     ? `<a href="${href}">${escapeHtml(project.title)}</a>`
     : escapeHtml(project.title);
   const open = built ? `<a class="open" href="${href}">Open</a>` : "";
-  return `        <article class="card" data-stack="${
+  const source =
+    `<a href="${manifest.site.repo}/tree/main/${project.path}">Source</a>`;
+  const team = project.credits?.length
+    ? ` · team of ${project.credits.length + 1}`
+    : "";
+  const bits: string[] = [];
+  if (!built) bits.push(`<span class="badge">Build unavailable</span>`);
+  else if (f) bits.push(`${f.count} commit${f.count === "1" ? "" : "s"}`);
+  bits.push(span(f));
+  bits.push(escapeHtml(project.stack.join(" · ")));
+  return `        <article class="feature" data-stack="${
     escapeHtml(project.stack.join("|"))
   }">
-          <span class="label">${escapeHtml(project.label)}</span>
+          <span class="label">${escapeHtml(project.label)}${team}</span>
           <h3>${title}</h3>
           <p>${escapeHtml(project.description)}</p>
           <div class="card-foot">
-            <span class="meta">${meta.join(" · ")}</span>
-            <span class="links">${open}<a href="${href}about/">About</a></span>
+            <span class="meta">${bits.filter(Boolean).join(" · ")}</span>
+            <span class="links">${open}<a href="${href}about/">About</a>${source}</span>
           </div>
         </article>`;
+}
+
+/** One compact row in the full-archive list. */
+function row({ project, built, f }: Entry): string {
+  const href = `${project.path}/`;
+  const title = built
+    ? `<a href="${href}">${escapeHtml(project.title)}</a>`
+    : escapeHtml(project.title);
+  const meta = [escapeHtml(project.stack.join(" · ")), span(f)].filter(Boolean)
+    .join(" · ");
+  const links = built
+    ? `<a href="${href}">Open</a><a href="${href}about/">About</a>`
+    : `<a href="${href}about/">About</a>`;
+  return `          <article class="row" data-stack="${
+    escapeHtml(project.stack.join("|"))
+  }">
+            <span class="label">${escapeHtml(project.label)}</span>
+            <div class="what">
+              <h3>${title}</h3>
+              <p>${escapeHtml(project.description)}</p>
+            </div>
+            <span class="meta">${meta}</span>
+            <span class="links">${links}</span>
+          </article>`;
+}
+
+/** The compact archive list, still grouped by course milestone. */
+function archive(items: Entry[]): string {
+  const groups = ["Demos", "Exercises", "Section"];
+  const titles: Record<string, string> = {
+    Demos: "Demos",
+    Exercises: "Exercises",
+    Section: "Section activities",
+  };
+  const blocks: string[] = [];
+  for (const group of groups) {
+    const list = items.filter((e) => e.project.group === group);
+    if (!list.length) continue;
+    blocks.push(`        <div class="subgroup">
+          <span class="subhead">${titles[group]}</span>
+${list.map(row).join("\n")}
+        </div>`);
+  }
+  return blocks.join("\n");
+}
+
+function sections(entries: Entry[]): string {
+  const featured = entries.filter((e) => e.project.featured);
+  const rest = entries.filter((e) => !e.project.featured);
+  const selected = featured.length
+    ? `      <section class="group" id="selected">
+        <div class="group-head">
+          <h2>Selected work</h2>
+          <span class="count">team demos</span>
+        </div>
+        <div class="features">
+${featured.map(featureCard).join("\n")}
+        </div>
+      </section>`
+    : "";
+  const listed = rest.length
+    ? `      <section class="group" id="archive">
+        <div class="group-head">
+          <h2>All projects</h2>
+          <span class="count">${rest.length} more</span>
+        </div>
+${archive(rest)}
+      </section>`
+    : "";
+  return [selected, listed].filter(Boolean).join("\n\n");
 }
 
 /** Gantt-style timeline: one bar per project, positioned by real commit dates. */
@@ -353,32 +436,6 @@ ${rows}
           </div>
         </div>
       </section>`;
-}
-
-function sections(cards: Map<string, string[]>): string {
-  const groups = ["Demos", "Exercises", "Section"];
-  const titles: Record<string, string> = {
-    Demos: "Demos",
-    Exercises: "Exercises",
-    Section: "Section activities",
-  };
-  const blocks: string[] = [];
-  for (const group of groups) {
-    const list = cards.get(group);
-    if (!list?.length) continue;
-    blocks.push(`      <section class="group" id="${group.toLowerCase()}">
-        <div class="group-head">
-          <h2>${titles[group]}</h2>
-          <span class="count">${list.length} project${
-      list.length === 1 ? "" : "s"
-    }</span>
-        </div>
-        <div class="grid">
-${list.join("\n")}
-        </div>
-      </section>`);
-  }
-  return blocks.join("\n\n");
 }
 
 // --- per-project about pages -------------------------------------------------
@@ -568,18 +625,11 @@ for (const project of manifest.projects) {
   allFacts.set(project.path, facts(project));
 }
 
-const byGroup = new Map<string, string[]>();
-for (const project of manifest.projects) {
-  const list = byGroup.get(project.group) ?? [];
-  list.push(
-    card(
-      project,
-      built.get(project.path) ?? false,
-      allFacts.get(project.path) ?? null,
-    ),
-  );
-  byGroup.set(project.group, list);
-}
+const entries: Entry[] = manifest.projects.map((project) => ({
+  project,
+  built: built.get(project.path) ?? false,
+  f: allFacts.get(project.path) ?? null,
+}));
 
 const dated = manifest.projects
   .map((project) => ({ project, f: allFacts.get(project.path) }))
@@ -599,13 +649,25 @@ const totalCommits = git(["rev-list", "--count", "HEAD"]) || "0";
 const latest = git(["log", "-1", "--format=%cs"]) || "";
 const builtCount = [...built.values()].filter(Boolean).length;
 
-const meta = [
-  `<b>${manifest.projects.length}</b> projects`,
-  `<b>${totalCommits}</b> commit${totalCommits === "1" ? "" : "s"}`,
-  `<b>${builtCount}</b> live`,
-  quarter ? escapeHtml(quarter) : "",
-  latest ? `updated ${latest}` : "",
-].filter(Boolean).join(" · ");
+const meta = `<p class="stats">${
+  [
+    `<b>${manifest.projects.length}</b> projects`,
+    `<b>${totalCommits}</b> commit${totalCommits === "1" ? "" : "s"}`,
+    `<b>${builtCount}</b> live`,
+    quarter ? escapeHtml(quarter) : "",
+  ].filter(Boolean).join(" · ")
+}</p>`;
+
+// Distinct stacks in manifest order: the five-second skills read.
+const skills: string[] = [];
+for (const project of manifest.projects) {
+  for (const name of project.stack) {
+    if (!skills.includes(name)) skills.push(name);
+  }
+}
+const skillsHtml = `<p class="skills"><span>Built with</span> ${
+  skills.map(escapeHtml).join(" · ")
+}</p>`;
 
 const kicker = [manifest.site.course, manifest.site.term].filter(Boolean).join(
   " · ",
@@ -639,8 +701,9 @@ const page = template
   .replaceAll("<!--REPO-->", manifest.site.repo)
   .replaceAll("<!--JSONLD-->", hubLd)
   .replace("<!--META-->", meta)
+  .replace("<!--SKILLS-->", skillsHtml)
   .replace("<!--TIMELINE-->", timeline(dated, quarter))
-  .replace("<!--SECTIONS-->", sections(byGroup));
+  .replace("<!--SECTIONS-->", sections(entries));
 
 await Deno.writeTextFile(`${DIST}/index.html`, page);
 

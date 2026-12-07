@@ -1,4 +1,4 @@
-const cards = [...document.querySelectorAll(".card, .trow")];
+const cards = [...document.querySelectorAll(".feature, .row, .trow")];
 const query = document.querySelector("#q");
 const chips = document.querySelector("#chips");
 const empty = document.querySelector("#empty");
@@ -41,9 +41,13 @@ function apply() {
   }
   // Hide a group heading when every entry under it is filtered out.
   for (const group of document.querySelectorAll(".group")) {
-    const cardsInGroup = group.querySelectorAll(".card, .trow");
+    const cardsInGroup = group.querySelectorAll(".feature, .row, .trow");
     const anyVisible = [...cardsInGroup].some((c) => !c.hidden);
     group.hidden = cardsInGroup.length > 0 && !anyVisible;
+  }
+  for (const sub of document.querySelectorAll(".subgroup")) {
+    const rows = sub.querySelectorAll(".row");
+    sub.hidden = rows.length > 0 && [...rows].every((c) => c.hidden);
   }
   empty.hidden = shown > 0;
 }
