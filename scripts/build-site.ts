@@ -4,6 +4,10 @@
 //   deno task site --staging=staging   use artifacts a CI job already built
 //
 // The staging layout mirrors the repository: staging/Demos/D1/index.html, and so on.
+//
+// The hub is written to be indexed, not just visited: every project gets an
+// /about/ page (the compiled project pages are canvases with no text to crawl),
+// and sitemap.xml + robots.txt are generated so the whole archive is walkable.
 
 type Build = "vite" | "godot" | "static";
 
@@ -18,10 +22,18 @@ type Project = {
   legacySite: string | null;
   head: string;
   build: Build;
+  /** Teammates who committed to this project; shown on its about page. */
+  credits?: string[];
 };
 
 type Manifest = {
-  site: { title: string; course: string; lede: string; repo: string };
+  site: {
+    title: string;
+    course: string;
+    term?: string;
+    lede: string;
+    repo: string;
+  };
   projects: Project[];
 };
 
@@ -39,6 +51,15 @@ const manifest: Manifest = JSON.parse(
   await Deno.readTextFile(`${ROOT}/projects.json`),
 );
 const base = manifest.site.repo.replace(/\/$/, "").split("/").pop()!;
+const repoUrl = manifest.site.repo.replace(/\/$/, "");
+const repoOwner = repoUrl.includes("github.com/")
+  ? repoUrl.split("github.com/")[1].split("/")[0]
+  : "";
+// GitHub Pages serves this repository at https://<owner>.github.io/<name>/;
+// the host is case-insensitive but the canonical form is lowercase.
+const pagesUrl = repoOwner
+  ? `https://${repoOwner.toLowerCase()}.github.io/${base}`
+  : repoUrl;
 
 /** Runs git at the archive root; returns "" when git is unavailable. */
 function git(args: string[]): string {
@@ -54,6 +75,84 @@ function git(args: string[]): string {
     return "";
   }
 }
+
+// --- history facts -----------------------------------------------------------
+//
+// Merges are excluded throughout: the archive's own sync merges carry sync
+// dates, not work dates, and would otherwise blur every stat.
+
+type Facts = {
+  first: string; // YYYY-MM-DD, earliest non-merge commit
+  last: string; // YYYY-MM-DD, latest non-merge commit
+  count: string; // non-merge commits touching the project path
+  firstIso: string; // full ISO, for structured data / sitemap
+  lastIso: string;
+};
+
+const factsCache = new Map<string, Facts | null>();
+
+function facts(project: Project): Facts | null {
+  if (factsCache.has(project.path)) return factsCache.get(project.path)!;
+  const path = ["--", project.path];
+  const first =
+    git(["log", "--reverse", "--no-merges", "--format=%cs", ...path])
+      .split("\n")[0];
+  const last = git(["log", "-1", "--no-merges", "--format=%cs", ...path]);
+  const count = git(["rev-list", "--count", "--no-merges", "HEAD", ...path]);
+  const firstIso =
+    git(["log", "--reverse", "--no-merges", "--format=%cI", ...path])
+      .split("\n")[0];
+  const lastIso = git(["log", "-1", "--no-merges", "--format=%cI", ...path]);
+  const result: Facts | null = first && count
+    ? {
+      first,
+      last: last || first,
+      count,
+      firstIso: firstIso || first,
+      lastIso: lastIso || last,
+    }
+    : null;
+  factsCache.set(project.path, result);
+  return result;
+}
+
+const MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+function day(ms: number): string {
+  const d = new Date(ms);
+  return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`;
+}
+
+/** Full month name + year, for timeline month headings. */
+const MONTH_LONG = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+// --- shared helpers ----------------------------------------------------------
 
 async function copyTree(from: string, to: string): Promise<void> {
   await Deno.mkdir(to, { recursive: true });
@@ -74,6 +173,11 @@ function escapeHtml(value: string): string {
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
+}
+
+/** JSON for <script type="application/ld+json">, safe against </script>. */
+function jsonLd(value: unknown): string {
+  return JSON.stringify(value).replaceAll("</", "<\\/");
 }
 
 /** Reads <title> from an HTML file so the static index can name each sketch. */
@@ -139,20 +243,19 @@ async function writeStaticIndex(
   await Deno.writeTextFile(`${outDir}/index.html`, html);
 }
 
-function card(project: Project, built: boolean): string {
+// --- hub fragments -----------------------------------------------------------
+
+function card(project: Project, built: boolean, f: Facts | null): string {
   const stats: string[] = [];
   if (built) {
-    const commits = git([
-      "rev-list",
-      "--count",
-      "--no-merges",
-      "HEAD",
-      "--",
-      project.path,
-    ]);
-    const updated = git(["log", "-1", "--format=%cs", "--", project.path]);
-    if (commits) stats.push(`${commits} commit${commits === "1" ? "" : "s"}`);
-    if (updated) stats.push(`updated ${updated}`);
+    if (f) {
+      stats.push(`${f.count} commit${f.count === "1" ? "" : "s"}`);
+      stats.push(
+        f.first === f.last
+          ? day(Date.parse(f.first))
+          : `${day(Date.parse(f.first))} → ${day(Date.parse(f.last))}`,
+      );
+    }
   } else {
     stats.push(`<span class="badge">Build unavailable</span>`);
   }
@@ -173,9 +276,88 @@ function card(project: Project, built: boolean): string {
           <p>${escapeHtml(project.description)}</p>
           <div class="card-foot">
             <span>${stats.join(" · ")}</span>
-            <span class="links">${open}<a class="src" href="${source}">Source</a></span>
+            <span class="links">${open}<a href="${href}about/">About</a><a class="src" href="${source}">Source</a></span>
           </div>
         </article>`;
+}
+
+/** Gantt-style timeline: one bar per project, positioned by real commit dates. */
+function timeline(
+  entries: { project: Project; f: Facts }[],
+  quarter: string,
+): string {
+  if (entries.length === 0) return "";
+  const start = Math.min(...entries.map((e) => Date.parse(e.f.first)));
+  const end = Math.max(...entries.map((e) => Date.parse(e.f.last)));
+  const span = Math.max(end - start, 1);
+  const pct = (ms: number) => ((ms - start) / span) * 100;
+
+  // Month headings across the quarter.
+  const months: { label: string; left: number; width: number }[] = [];
+  const cursor = new Date(start);
+  cursor.setUTCDate(1);
+  while (cursor.getTime() <= end) {
+    const monthStart = Math.max(cursor.getTime(), start);
+    const next = new Date(cursor);
+    next.setUTCMonth(next.getUTCMonth() + 1);
+    const monthEnd = Math.min(next.getTime(), end + 1);
+    const isFirst = months.length === 0;
+    months.push({
+      label: isFirst
+        ? `${MONTH_LONG[cursor.getUTCMonth()]} ${cursor.getUTCFullYear()}`
+        : MONTH_LONG[cursor.getUTCMonth()],
+      left: pct(monthStart),
+      width: ((monthEnd - monthStart) / span) * 100,
+    });
+    cursor.setUTCMonth(cursor.getUTCMonth() + 1);
+  }
+
+  const rows = entries
+    .map(({ project, f }) => {
+      const from = Date.parse(f.first);
+      const to = Date.parse(f.last);
+      const left = pct(from);
+      const width = Math.max(((to - from) / span) * 100, 0.75);
+      const dates = from === to ? day(from) : `${day(from)} → ${day(to)}`;
+      return `        <a class="trow" href="${project.path}/about/" data-stack="${
+        escapeHtml(project.stack.join("|"))
+      }">
+          <span class="tmeta">
+            <span class="ttop"><span class="tlabel">${
+        escapeHtml(project.label)
+      }</span><span class="tname">${escapeHtml(project.title)}</span></span>
+            <span class="tdates">${dates}</span>
+          </span>
+          <span class="track"><span class="bar" style="left:${
+        left.toFixed(2)
+      }%;width:${width.toFixed(2)}%"></span></span>
+        </a>`;
+    })
+    .join("\n");
+
+  const headings = months
+    .map(
+      (m) =>
+        `        <span class="tl-month" style="left:${
+          m.left.toFixed(2)
+        }%;width:${m.width.toFixed(2)}%">${escapeHtml(m.label)}</span>`,
+    )
+    .join("\n");
+
+  return `      <section class="group" id="timeline">
+        <div class="group-head">
+          <h2>Timeline</h2>
+          <span class="count">${escapeHtml(quarter)}</span>
+        </div>
+        <div class="rail-wrap">
+          <div class="tl-months">
+${headings}
+          </div>
+          <div class="rail" style="--months:${months.length}">
+${rows}
+          </div>
+        </div>
+      </section>`;
 }
 
 function sections(cards: Map<string, string[]>): string {
@@ -204,7 +386,121 @@ ${list.join("\n")}
   return blocks.join("\n\n");
 }
 
-// --- gather -----------------------------------------------------------------
+// --- per-project about pages -------------------------------------------------
+//
+// The compiled project pages are games: a canvas, no indexable text. These
+// static pages give search engines (and anyone landing on a shared link) the
+// context: what it is, when it was built, who built it, and where to play it.
+
+async function writeAboutPage(
+  project: Project,
+  f: Facts | null,
+): Promise<void> {
+  const dir = `${DIST}/${project.path}/about`;
+  await Deno.mkdir(dir, { recursive: true });
+  const aboutUrl = `${pagesUrl}/${project.path}/about/`;
+  const playUrl = `${pagesUrl}/${project.path}/`;
+  const kicker = [
+    manifest.site.course,
+    manifest.site.term,
+    project.group,
+    project.label,
+  ].filter(Boolean).join(" · ");
+  const metaRows = [
+    f ? `Started <b>${day(Date.parse(f.first))}</b>` : null,
+    f ? `Last worked on <b>${day(Date.parse(f.last))}</b>` : null,
+    f ? `<b>${f.count}</b> commit${f.count === "1" ? "" : "s"}` : null,
+    `<b>${escapeHtml(project.stack.join(" · "))}</b>`,
+  ].filter(Boolean).join("</li>\n      <li>");
+  const credits = project.credits?.length
+    ? `      <p class="about-credits">With ${
+      project.credits.map(escapeHtml).join(", ")
+    }.</p>`
+    : "";
+  const ld = jsonLd({
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: project.title,
+    description: project.description,
+    url: playUrl,
+    applicationCategory: "GameApplication",
+    operatingSystem: "Web",
+    ...(f?.firstIso ? { dateCreated: f.firstIso } : {}),
+    ...(f?.lastIso ? { dateModified: f.lastIso } : {}),
+    author: { "@type": "Person", name: "m1stD3V", url: repoUrl },
+    ...(project.credits?.length
+      ? {
+        contributor: project.credits.map((name) => ({
+          "@type": "Person",
+          name,
+        })),
+      }
+      : {}),
+    keywords: project.stack.join(", "),
+  });
+  const html = `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>${escapeHtml(project.title)} — ${
+    escapeHtml(manifest.site.title)
+  }</title>
+    <meta name="description" content="${escapeHtml(project.description)}">
+    <link rel="canonical" href="${aboutUrl}">
+    <meta property="og:title" content="${escapeHtml(project.title)}">
+    <meta property="og:description" content="${
+    escapeHtml(project.description)
+  }">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="${aboutUrl}">
+    <link rel="stylesheet" href="../../styles.css">
+    <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+    <script type="application/ld+json">${ld}</script>
+  </head>
+  <body class="about-page">
+    <main class="about">
+      <p class="kicker">${escapeHtml(kicker)}</p>
+      <h1>${escapeHtml(project.title)}</h1>
+      <p class="lede">${escapeHtml(project.description)}</p>
+      <ul class="about-meta">
+        <li>${metaRows}</li>
+      </ul>
+${credits}
+      <div class="hero-actions">
+        <a class="btn primary" href="../">Play it</a>
+        <a class="btn" href="${manifest.site.repo}/tree/main/${project.path}">Source</a>
+        <a class="btn" href="../../">All projects</a>
+      </div>
+    </main>
+  </body>
+</html>
+`;
+  await Deno.writeTextFile(`${dir}/index.html`, html);
+}
+
+// --- sitemap + robots --------------------------------------------------------
+
+async function writeSitemap(
+  entries: { loc: string; lastmod?: string }[],
+): Promise<void> {
+  const urls = entries
+    .map(
+      ({ loc, lastmod }) =>
+        `  <url><loc>${loc}</loc>${
+          lastmod ? `<lastmod>${lastmod}</lastmod>` : ""
+        }</url>`,
+    )
+    .join("\n");
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${urls}
+</urlset>
+`;
+  await Deno.writeTextFile(`${DIST}/sitemap.xml`, xml);
+}
+
+// --- gather ------------------------------------------------------------------
 
 await Deno.remove(DIST, { recursive: true }).catch(() => {});
 await Deno.mkdir(DIST, { recursive: true });
@@ -263,14 +559,39 @@ for (const project of manifest.projects) {
   built.set(project.path, ok);
 }
 
-// --- render -----------------------------------------------------------------
+// --- render ------------------------------------------------------------------
+
+const allFacts = new Map<string, Facts | null>();
+for (const project of manifest.projects) {
+  allFacts.set(project.path, facts(project));
+}
 
 const byGroup = new Map<string, string[]>();
 for (const project of manifest.projects) {
   const list = byGroup.get(project.group) ?? [];
-  list.push(card(project, built.get(project.path) ?? false));
+  list.push(
+    card(
+      project,
+      built.get(project.path) ?? false,
+      allFacts.get(project.path) ?? null,
+    ),
+  );
   byGroup.set(project.group, list);
 }
+
+const dated = manifest.projects
+  .map((project) => ({ project, f: allFacts.get(project.path) }))
+  .filter((e): e is { project: Project; f: Facts } => e.f !== null)
+  .sort((a, b) => Date.parse(a.f.first) - Date.parse(b.f.first));
+
+const quarter = dated.length
+  ? (() => {
+    const end = Math.max(...dated.map((e) => Date.parse(e.f.last)));
+    return `${day(Date.parse(dated[0].f.first))} → ${day(end)}, ${
+      new Date(end).getUTCFullYear()
+    }`;
+  })()
+  : "";
 
 const totalCommits = git(["rev-list", "--count", "HEAD"]) || "0";
 const latest = git(["log", "-1", "--format=%cs"]) || "";
@@ -278,10 +599,30 @@ const builtCount = [...built.values()].filter(Boolean).length;
 
 const meta = [
   `<span class="stat"><b>${manifest.projects.length}</b> projects</span>`,
-  `<span class="stat"><b>${totalCommits}</b> commits</span>`,
+  `<span class="stat"><b>${totalCommits}</b> commit${
+    totalCommits === "1" ? "" : "s"
+  }</span>`,
   `<span class="stat"><b>${builtCount}</b> live</span>`,
+  quarter ? `<span class="stat"><b>${escapeHtml(quarter)}</b></span>` : "",
   latest ? `<span class="stat">updated <b>${latest}</b></span>` : "",
 ].filter(Boolean).join("\n        ");
+
+const kicker = [manifest.site.course, manifest.site.term].filter(Boolean).join(
+  " · ",
+);
+
+const hubLd = jsonLd({
+  "@context": "https://schema.org",
+  "@type": "ItemList",
+  name: manifest.site.title,
+  description: manifest.site.lede,
+  itemListElement: manifest.projects.map((project, i) => ({
+    "@type": "ListItem",
+    position: i + 1,
+    name: project.title,
+    url: `${pagesUrl}/${project.path}/about/`,
+  })),
+});
 
 for (const file of ["styles.css", "main.js", "favicon.svg"]) {
   await Deno.copyFile(`${ROOT}/site/${file}`, `${DIST}/${file}`);
@@ -291,21 +632,40 @@ await Deno.writeTextFile(`${DIST}/.nojekyll`, "");
 const template = await Deno.readTextFile(`${ROOT}/site/index.html`);
 const page = template
   .replaceAll("<!--TITLE-->", escapeHtml(manifest.site.title))
-  .replaceAll(
-    "<!--DESCRIPTION-->",
-    escapeHtml(
-      "Projects from CMPM 121, collected into one repository with their full history.",
-    ),
-  )
-  .replaceAll("<!--COURSE-->", escapeHtml(manifest.site.course))
+  .replaceAll("<!--DESCRIPTION-->", escapeHtml(manifest.site.lede))
+  .replaceAll("<!--COURSE-->", escapeHtml(kicker))
   .replaceAll("<!--LEDE-->", escapeHtml(manifest.site.lede))
+  .replaceAll("<!--PAGES-->", pagesUrl)
   .replaceAll("<!--REPO-->", manifest.site.repo)
+  .replaceAll("<!--JSONLD-->", hubLd)
   .replace("<!--META-->", meta)
+  .replace("<!--TIMELINE-->", timeline(dated, quarter))
   .replace("<!--SECTIONS-->", sections(byGroup));
 
 await Deno.writeTextFile(`${DIST}/index.html`, page);
 
-// --- report -----------------------------------------------------------------
+// About pages for every project, plus the crawlable surface.
+for (const project of manifest.projects) {
+  await writeAboutPage(project, allFacts.get(project.path) ?? null);
+}
+await writeSitemap([
+  { loc: `${pagesUrl}/`, lastmod: latest ? `${latest}` : undefined },
+  ...manifest.projects.flatMap((project) => {
+    const f = allFacts.get(project.path);
+    return [
+      ...(built.get(project.path)
+        ? [{ loc: `${pagesUrl}/${project.path}/`, lastmod: f?.lastIso }]
+        : []),
+      { loc: `${pagesUrl}/${project.path}/about/`, lastmod: f?.lastIso },
+    ];
+  }),
+]);
+await Deno.writeTextFile(
+  `${DIST}/robots.txt`,
+  `User-agent: *\nAllow: /\n\nSitemap: ${pagesUrl}/sitemap.xml\n`,
+);
+
+// --- report ------------------------------------------------------------------
 
 console.log(`Built ${DIST}`);
 for (const project of manifest.projects) {

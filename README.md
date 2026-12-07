@@ -71,7 +71,8 @@ this site or at the root of its own repository.
 then assembles the hub and deploys one Pages artifact. A project that fails to
 build does not block the rest: its card shows **Build unavailable** and the job
 is annotated. The hub itself is plain HTML/CSS/JS — no framework, no client-side
-routing.
+routing. The build also writes an about page per project plus `sitemap.xml` and
+`robots.txt`, so the archive stays indexable.
 
 Pages is served from the repository name: `https://m1std3v.github.io/CMPM-121/`,
 with each project at `/CMPM-121/<folder>/`.

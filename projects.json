@@ -2,6 +2,7 @@
   "site": {
     "title": "CMPM 121 — Project Archive",
     "course": "CMPM 121 · UC Santa Cruz",
+    "term": "Fall 2026",
     "lede": "Eleven projects from one quarter of game development, collected into a single repository with their complete history. Every build below runs from this site.",
     "repo": "https://github.com/m1stD3V/CMPM-121"
   },
@@ -52,7 +53,8 @@
       "repo": "D4",
       "legacySite": "https://m1std3v.github.io/D4/",
       "head": "main",
-      "build": "godot"
+      "build": "godot",
+      "credits": ["Desi Herrerias", "Phuong Nguyen"]
     },
     {
       "path": "Exercises/E1",

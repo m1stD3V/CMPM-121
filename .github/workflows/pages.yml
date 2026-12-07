@@ -107,6 +107,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          # The hub's stats and timeline come from git history; a shallow
+          # checkout reports the tip commit only (every card said "1 commit").
+          fetch-depth: 0
 
       - name: Setup Deno
         uses: denoland/setup-deno@v2.0.5

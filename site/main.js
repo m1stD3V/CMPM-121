@@ -1,4 +1,4 @@
-const cards = [...document.querySelectorAll(".card")];
+const cards = [...document.querySelectorAll(".card, .trow")];
 const query = document.querySelector("#q");
 const chips = document.querySelector("#chips");
 const empty = document.querySelector("#empty");
@@ -39,9 +39,9 @@ function apply() {
     card.hidden = !visible;
     if (visible) shown++;
   }
-  // Hide a group heading when every card under it is filtered out.
+  // Hide a group heading when every entry under it is filtered out.
   for (const group of document.querySelectorAll(".group")) {
-    const cardsInGroup = group.querySelectorAll(".card");
+    const cardsInGroup = group.querySelectorAll(".card, .trow");
     const anyVisible = [...cardsInGroup].some((c) => !c.hidden);
     group.hidden = cardsInGroup.length > 0 && !anyVisible;
   }
