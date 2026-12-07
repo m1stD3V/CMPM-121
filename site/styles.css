@@ -504,25 +504,35 @@ h1 {
   display: none !important;
 }
 
-.provenance {
-  margin-top: 18px;
-  font-size: 0.84rem;
-}
-
-.provenance summary {
-  cursor: pointer;
-  font-weight: 600;
+.hero-note {
+  margin: 16px 0 0;
+  font-size: 0.82rem;
   color: var(--muted);
 }
 
-.provenance[open] summary {
-  color: var(--ink);
+.about-archive {
+  margin-top: 26px;
+  max-width: 70ch;
 }
 
-.provenance p {
-  margin: 10px 0 0;
-  max-width: 70ch;
+.about-archive h2 {
+  margin: 0 0 6px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.about-archive p {
+  margin: 0;
+  font-size: 0.84rem;
   line-height: 1.55;
+}
+
+.about-archive strong {
+  color: var(--ink);
+  font-weight: 650;
 }
 
 /* --- timeline ----------------------------------------------------------------
