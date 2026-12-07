@@ -1,5 +1,5 @@
-import type { GameScene } from "./game.ts";
-import { ShmupPrefabSprite } from "./prefab.ts";
+import type Phaser from "phaser";
+import { Enemy } from "./actors.ts";
 
 export type EnemyKind = "drone" | "dart" | "turret" | "lancer";
 export type WavePattern = "line" | "vee" | "column" | "pincer";
@@ -21,50 +21,6 @@ export interface SectorSpec {
   forceAdvanceAt: number;
   waves: readonly WaveSpec[];
 }
-
-interface EnemyStats {
-  hp: number;
-  score: number;
-  radius: number;
-  fireRate: number;
-  aimed: boolean;
-  dropChance: number;
-}
-
-const ENEMY_STATS: Record<EnemyKind, EnemyStats> = {
-  drone: {
-    hp: 2,
-    score: 100,
-    radius: 13,
-    fireRate: 0.015,
-    aimed: true,
-    dropChance: 0,
-  },
-  dart: {
-    hp: 1,
-    score: 150,
-    radius: 12,
-    fireRate: 0.015,
-    aimed: false,
-    dropChance: 0,
-  },
-  turret: {
-    hp: 12,
-    score: 400,
-    radius: 19,
-    fireRate: 0.3,
-    aimed: true,
-    dropChance: 0,
-  },
-  lancer: {
-    hp: 4,
-    score: 250,
-    radius: 15,
-    fireRate: 0.06,
-    aimed: true,
-    dropChance: 0,
-  },
-};
 
 export const SECTORS: readonly SectorSpec[] = [
   {
@@ -397,15 +353,14 @@ export function routeNames(): string[] {
 }
 
 export function spawnWaveEnemies(
-  scene: GameScene,
+  scene: Phaser.Scene,
   sectorIndex: number,
   t: number,
-): ShmupPrefabSprite[] {
+): Enemy[] {
   const sector = SECTORS[sectorIndex];
   if (!sector) return [];
-  const spawned: ShmupPrefabSprite[] = [];
+  const spawned: Enemy[] = [];
   for (const wave of sector.waves) {
-    const stats = ENEMY_STATS[wave.kind];
     for (let i = 0; i < wave.count; i++) {
       const tick = typeof wave.at === "function"
         ? wave.at(i, wave.count)
@@ -413,24 +368,13 @@ export function spawnWaveEnemies(
       if (t !== tick) continue;
       const x = typeof wave.x === "function" ? wave.x(i, wave.count) : wave.x;
       const y = typeof wave.y === "function" ? wave.y(i, wave.count) : wave.y;
-      const enemy = new ShmupPrefabSprite(
-        scene,
-        x,
-        y,
-        wave.kind,
-        stats.hp,
-        stats.score,
-        stats.radius,
-        stats.fireRate,
-        stats.aimed,
-        false,
-        x,
-        i % 2 === 0 ? 1 : -1,
+      spawned.push(
+        new Enemy(scene, x, y, wave.kind, {
+          homeX: x,
+          side: i % 2 === 0 ? 1 : -1,
+          dropChance: wave.dropChance,
+        }),
       );
-      if (wave.dropChance !== undefined) {
-        enemy.dropChance = wave.dropChance;
-      }
-      spawned.push(enemy);
     }
   }
   return spawned;
