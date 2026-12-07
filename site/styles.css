@@ -143,25 +143,12 @@ h1 {
 }
 
 .hero-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 26px;
-}
-
-.stat {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 8px;
-  padding: 7px 12px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--panel);
-  font-size: 0.85rem;
+  margin-top: 20px;
+  font-size: 0.92rem;
   color: var(--muted);
 }
 
-.stat b {
+.hero-meta b {
   color: var(--ink);
   font-weight: 650;
 }
@@ -235,8 +222,8 @@ h1 {
 }
 
 .chip {
-  padding: 6px 11px;
-  border: 1px solid var(--line);
+  padding: 5px 10px;
+  border: 1px solid transparent;
   border-radius: 999px;
   background: transparent;
   color: var(--muted);
@@ -246,10 +233,14 @@ h1 {
   cursor: pointer;
 }
 
+.chip:hover {
+  color: var(--ink);
+}
+
 .chip[aria-pressed="true"] {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--bg);
+  background: var(--chip);
+  border-color: var(--chip);
+  color: var(--ink);
 }
 
 .theme {
@@ -265,79 +256,54 @@ h1 {
 }
 
 .group {
-  padding-top: 44px;
+  padding-top: 52px;
 }
 
 .group-head {
   display: flex;
   align-items: baseline;
   gap: 12px;
-  margin-bottom: 18px;
+  margin-bottom: 14px;
 }
 
 .group-head h2 {
   margin: 0;
-  font-size: 1.35rem;
-  letter-spacing: -0.02em;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
 }
 
 .group-head .count {
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: 0.78rem;
 }
 
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
-  gap: 14px;
+  gap: 10px 32px;
 }
 
 .card {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 18px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--panel);
-  transition: border-color 140ms ease, transform 140ms ease, box-shadow 140ms
-    ease;
-}
-
-.card:hover {
-  transform: translateY(-2px);
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
-  box-shadow: var(--shadow);
-}
-
-.card-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  gap: 7px;
+  padding: 4px 0 6px;
 }
 
 .label {
-  font-size: 0.72rem;
+  font-size: 0.68rem;
   font-weight: 700;
-  letter-spacing: 0.08em;
-  color: var(--accent);
-}
-
-.stack {
-  min-width: 0;
-  text-align: right;
-  font-size: 0.72rem;
+  letter-spacing: 0.09em;
   color: var(--muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .card h3 {
   margin: 0;
-  font-size: 1.16rem;
-  line-height: 1.25;
+  font-size: 1.24rem;
+  line-height: 1.2;
   letter-spacing: -0.015em;
 }
 
@@ -348,6 +314,7 @@ h1 {
 
 .card h3 a:hover {
   text-decoration: underline;
+  text-decoration-thickness: 2px;
 }
 
 .card p {
@@ -380,10 +347,6 @@ h1 {
 
 .links a:hover {
   text-decoration: underline;
-}
-
-.links .src {
-  color: var(--muted);
 }
 
 .badge {
@@ -435,37 +398,43 @@ h1 {
   display: none !important;
 }
 
-.notice {
-  max-width: 62ch;
-  margin: 30px 0 0;
-  padding: 13px 16px;
-  border: 1px solid var(--line);
-  border-left: 3px solid var(--accent);
-  border-radius: 10px;
-  background: var(--panel);
-  color: var(--muted);
+.provenance {
+  margin-top: 18px;
   font-size: 0.84rem;
+}
+
+.provenance summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.provenance[open] summary {
+  color: var(--ink);
+}
+
+.provenance p {
+  margin: 10px 0 0;
+  max-width: 70ch;
   line-height: 1.55;
 }
 
-.notice strong {
-  color: var(--ink);
-  font-weight: 650;
-}
-
 /* --- timeline ----------------------------------------------------------------
-   One bar per project, positioned by real commit dates. The meta block is a
-   fixed-width column so the bars and month ticks share the same origin. */
+   One bar per project, positioned by real commit dates. The meta column is
+   fixed-width so the bars and month ticks share the same origin; dates sit in
+   their own right-aligned column so every row scans name → bar → date. */
 
 .rail-wrap {
-  --tl-meta: 15rem;
-  --tl-gap: 14px;
+  --tl-meta: 13rem;
+  --tl-dates: 9.5rem;
+  --tl-gap: 16px;
 }
 
 .tl-months {
   position: relative;
-  height: 1.5rem;
+  height: 1.4rem;
   margin-left: calc(var(--tl-meta) + var(--tl-gap));
+  margin-right: calc(var(--tl-dates) + var(--tl-gap));
 }
 
 .tl-month {
@@ -473,7 +442,7 @@ h1 {
   top: 0;
   height: 100%;
   padding: 2px 0 0 2px;
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 600;
   letter-spacing: 0.04em;
   color: var(--muted);
@@ -492,9 +461,10 @@ h1 {
   top: 0;
   bottom: 0;
   left: calc(var(--tl-meta) + var(--tl-gap));
-  right: 0;
+  right: calc(var(--tl-dates) + var(--tl-gap));
   background-image: linear-gradient(to right, var(--line) 1px, transparent 1px);
   background-size: calc(100% / var(--months)) 100%;
+  opacity: 0.55;
   pointer-events: none;
 }
 
@@ -503,7 +473,7 @@ h1 {
   display: flex;
   align-items: center;
   gap: var(--tl-gap);
-  padding: 8px 10px;
+  padding: 7px 10px;
   border-radius: 12px;
   color: inherit;
   text-decoration: none;
@@ -516,44 +486,39 @@ h1 {
 .tmeta {
   flex: 0 0 var(--tl-meta);
   display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.ttop {
-  display: flex;
   align-items: baseline;
-  gap: 8px;
+  gap: 10px;
   min-width: 0;
 }
 
 .tlabel {
-  font-size: 0.72rem;
+  flex: none;
+  font-size: 0.68rem;
   font-weight: 700;
   letter-spacing: 0.08em;
-  color: var(--accent);
+  color: var(--muted);
 }
 
 .tname {
-  font-weight: 650;
-  font-size: 0.92rem;
+  font-weight: 600;
+  font-size: 0.95rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .tdates {
-  font-size: 0.75rem;
+  flex: 0 0 var(--tl-dates);
+  text-align: right;
+  font-size: 0.78rem;
   color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .track {
   flex: 1;
   position: relative;
-  height: 12px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--line) 55%, transparent);
+  height: 8px;
 }
 
 .bar {
@@ -562,34 +527,39 @@ h1 {
   bottom: 0;
   border-radius: 999px;
   background: var(--accent);
-  opacity: 0.9;
+  opacity: 0.85;
   min-width: 3px;
 }
 
 .trow:hover .bar {
   opacity: 1;
-  box-shadow: var(--shadow);
 }
 
 @media (max-width: 700px) {
   .rail-wrap {
-    --tl-meta: 0px;
+    --tl-dates: 0px;
+  }
+  .tl-months {
+    margin-right: 0;
+  }
+  .rail::before {
+    right: 0;
   }
   .trow {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 6px;
+    flex-wrap: wrap;
+    gap: 6px 10px;
     padding: 10px 8px;
   }
   .tmeta {
-    flex: none;
-    flex-direction: row;
-    align-items: baseline;
-    justify-content: space-between;
+    flex: 1 1 100%;
   }
   .track {
+    flex: 1 1 auto;
+    height: 8px;
+  }
+  .tdates {
     flex: none;
-    height: 10px;
+    margin-left: auto;
   }
 }
 
@@ -610,11 +580,9 @@ h1 {
 }
 
 .about-assignment {
-  margin-top: 24px;
-  padding: 16px 18px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--panel);
+  margin-top: 26px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
 }
 
 .about-assignment h2 {

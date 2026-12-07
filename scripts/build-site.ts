@@ -248,37 +248,31 @@ async function writeStaticIndex(
 // --- hub fragments -----------------------------------------------------------
 
 function card(project: Project, built: boolean, f: Facts | null): string {
-  const stats: string[] = [];
-  if (built) {
-    if (f) {
-      stats.push(`${f.count} commit${f.count === "1" ? "" : "s"}`);
-      stats.push(
-        f.first === f.last
-          ? day(Date.parse(f.first))
-          : `${day(Date.parse(f.first))} → ${day(Date.parse(f.last))}`,
-      );
-    }
-  } else {
-    stats.push(`<span class="badge">Build unavailable</span>`);
+  const meta: string[] = [];
+  if (!built) meta.push(`<span class="badge">Build unavailable</span>`);
+  else if (f) {
+    meta.push(`${f.count} commit${f.count === "1" ? "" : "s"}`);
+    meta.push(
+      f.first === f.last
+        ? day(Date.parse(f.first))
+        : `${day(Date.parse(f.first))} → ${day(Date.parse(f.last))}`,
+    );
   }
-  const source = `${manifest.site.repo}/tree/main/${project.path}`;
+  meta.push(escapeHtml(project.stack.join(" · ")));
   const href = `${project.path}/`;
   const title = built
     ? `<a href="${href}">${escapeHtml(project.title)}</a>`
     : escapeHtml(project.title);
-  const open = built ? `<a href="${href}">Open</a>` : "";
+  const open = built ? `<a class="open" href="${href}">Open</a>` : "";
   return `        <article class="card" data-stack="${
     escapeHtml(project.stack.join("|"))
   }">
-          <div class="card-top">
-            <span class="label">${escapeHtml(project.label)}</span>
-            <span class="stack">${escapeHtml(project.stack.join(" · "))}</span>
-          </div>
+          <span class="label">${escapeHtml(project.label)}</span>
           <h3>${title}</h3>
           <p>${escapeHtml(project.description)}</p>
           <div class="card-foot">
-            <span>${stats.join(" · ")}</span>
-            <span class="links">${open}<a href="${href}about/">About</a><a class="src" href="${source}">Source</a></span>
+            <span class="meta">${meta.join(" · ")}</span>
+            <span class="links">${open}<a href="${href}about/">About</a></span>
           </div>
         </article>`;
 }
@@ -325,14 +319,13 @@ function timeline(
         escapeHtml(project.stack.join("|"))
       }">
           <span class="tmeta">
-            <span class="ttop"><span class="tlabel">${
-        escapeHtml(project.label)
-      }</span><span class="tname">${escapeHtml(project.title)}</span></span>
-            <span class="tdates">${dates}</span>
+            <span class="tlabel">${escapeHtml(project.label)}</span>
+            <span class="tname">${escapeHtml(project.title)}</span>
           </span>
           <span class="track"><span class="bar" style="left:${
         left.toFixed(2)
       }%;width:${width.toFixed(2)}%"></span></span>
+          <span class="tdates">${dates}</span>
         </a>`;
     })
     .join("\n");
@@ -607,14 +600,12 @@ const latest = git(["log", "-1", "--format=%cs"]) || "";
 const builtCount = [...built.values()].filter(Boolean).length;
 
 const meta = [
-  `<span class="stat"><b>${manifest.projects.length}</b> projects</span>`,
-  `<span class="stat"><b>${totalCommits}</b> commit${
-    totalCommits === "1" ? "" : "s"
-  }</span>`,
-  `<span class="stat"><b>${builtCount}</b> live</span>`,
-  quarter ? `<span class="stat"><b>${escapeHtml(quarter)}</b></span>` : "",
-  latest ? `<span class="stat">updated <b>${latest}</b></span>` : "",
-].filter(Boolean).join("\n        ");
+  `<b>${manifest.projects.length}</b> projects`,
+  `<b>${totalCommits}</b> commit${totalCommits === "1" ? "" : "s"}`,
+  `<b>${builtCount}</b> live`,
+  quarter ? escapeHtml(quarter) : "",
+  latest ? `updated ${latest}` : "",
+].filter(Boolean).join(" · ");
 
 const kicker = [manifest.site.course, manifest.site.term].filter(Boolean).join(
   " · ",
