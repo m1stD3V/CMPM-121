@@ -5,8 +5,8 @@
 > projects are generated from project templates provided by the teaching
 > professor. Changes in each individual assignment were made by m1stD3V and
 > teammates where applicable — Weichen Sun and Tim on D1, Charles Lesser on D2,
-> and Mason Reoch on D3 — fulfilling assignment rubrics. This repository was
-> generated for archival purposes.
+> Mason Reoch on D3, and Desi Herrerias and Phuong Nguyen on D4 — fulfilling
+> assignment rubrics. This repository was generated for archival purposes.
 
 Each project below was published as its own GitHub repository. Its commits were
 imported here, re-rooted at the folder shown, and preserved a second time as a
