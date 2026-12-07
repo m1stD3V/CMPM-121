@@ -17,6 +17,8 @@ type Project = {
   group: string;
   title: string;
   description: string;
+  /** Publish-safe paraphrase of what the assignment asked for; shown on the about page. */
+  assignment?: string;
   stack: string[];
   repo: string;
   legacySite: string | null;
@@ -417,6 +419,12 @@ async function writeAboutPage(
       project.credits.map(escapeHtml).join(", ")
     }.</p>`
     : "";
+  const assignmentBlock = project.assignment
+    ? `      <section class="about-assignment">
+        <h2>The assignment</h2>
+        <p>${escapeHtml(project.assignment)}</p>
+      </section>`
+    : "";
   const ld = jsonLd({
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
@@ -463,6 +471,7 @@ async function writeAboutPage(
       <p class="kicker">${escapeHtml(kicker)}</p>
       <h1>${escapeHtml(project.title)}</h1>
       <p class="lede">${escapeHtml(project.description)}</p>
+${assignmentBlock}
       <ul class="about-meta">
         <li>${metaRows}</li>
       </ul>
